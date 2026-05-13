@@ -1,21 +1,28 @@
 import os
 from time import sleep
 
-try:
-    from mistralai.client import MistralClient
-except ImportError as e:
-    pass
-
 from lcb_runner.runner.base_runner import BaseRunner
 
 
-class MistralRunner(BaseRunner):
-    client = MistralClient(
-        api_key=os.environ["MISTRAL_API_KEY"],
-    )
+def _mistral_client():
+    try:
+        from mistralai.client import Mistral
+    except ImportError:
+        try:
+            from mistralai import Mistral
+        except ImportError as e:
+            raise ImportError(
+                "The Mistral API runner requires the mistralai package "
+                "(not installed by default). Install with e.g. "
+                "`pip install 'mistralai>=1.0.0,<3'` when using Mistral-hosted models."
+            ) from e
+    return Mistral(api_key=os.environ["MISTRAL_API_KEY"])
 
+
+class MistralRunner(BaseRunner):
     def __init__(self, args, model):
         super().__init__(args, model)
+        self.client = _mistral_client()
         self.client_kwargs: dict[str | str] = {
             "model": args.model,
             "temperature": args.temperature,
@@ -27,7 +34,7 @@ class MistralRunner(BaseRunner):
 
         def __run_single(counter):
             try:
-                response = self.client.chat(
+                response = self.client.chat.complete(
                     messages=prompt,
                     **self.client_kwargs,
                 )
